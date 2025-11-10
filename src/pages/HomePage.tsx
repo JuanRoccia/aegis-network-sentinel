@@ -42,7 +42,7 @@ export function HomePage() {
       addTrafficData(generateTrafficDataPoint());
       // Potentially add a new device
       if (Math.random() < 0.05) {
-        const currentIPs = devices.map(d => d.ipAddress);
+        const currentIPs = useNetworkStore.getState().devices.map(d => d.ipAddress);
         const newDevice = createMockDevice(currentIPs);
         addDevice(newDevice);
         addEvent({
