@@ -1,148 +1,127 @@
-// Home page of the app, Currently a demo page for demonstration.
-// Please rewrite this file to implement your own logic. Do not replace or delete it, simply rewrite this HomePage.tsx file.
-import { useEffect } from 'react'
-import { Sparkles } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { ThemeToggle } from '@/components/ThemeToggle'
-import { Toaster, toast } from '@/components/ui/sonner'
-import { create } from 'zustand'
-import { useShallow } from 'zustand/react/shallow'
-import { AppLayout } from '@/components/layout/AppLayout'
-
-// Timer store: independent slice with a clear, minimal API, for demonstration
-type TimerState = {
-  isRunning: boolean;
-  elapsedMs: number;
-  start: () => void;
-  pause: () => void;
-  reset: () => void;
-  tick: (deltaMs: number) => void;
-}
-
-const useTimerStore = create<TimerState>((set) => ({
-  isRunning: false,
-  elapsedMs: 0,
-  start: () => set({ isRunning: true }),
-  pause: () => set({ isRunning: false }),
-  reset: () => set({ elapsedMs: 0, isRunning: false }),
-  tick: (deltaMs) => set((s) => ({ elapsedMs: s.elapsedMs + deltaMs })),
-}))
-
-// Counter store: separate slice to showcase multiple stores without coupling
-type CounterState = {
-  count: number;
-  inc: () => void;
-  reset: () => void;
-}
-
-const useCounterStore = create<CounterState>((set) => ({
-  count: 0,
-  inc: () => set((s) => ({ count: s.count + 1 })),
-  reset: () => set({ count: 0 }),
-}))
-
-function formatDuration(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000))
-  const m = Math.floor(total / 60)
-  const s = total % 60
-  return `${m}:${s.toString().padStart(2, '0')}`
-}
-
+import React, { useEffect, useState } from 'react';
+import { useNetworkStore } from '@/store/networkStore';
+import { api } from '@/lib/api-client';
+import { createMockDevice, generateNetworkEvent, generateTrafficDataPoint } from '@/lib/simulation';
+import { AlertFeed } from '@/components/dashboard/AlertFeed';
+import { DeviceList } from '@/components/dashboard/DeviceList';
+import { LiveTrafficChart } from '@/components/dashboard/LiveTrafficChart';
+import { NetworkMap } from '@/components/dashboard/NetworkMap';
+import { Button } from '@/components/ui/button';
+import { Toaster, toast } from '@/components/ui/sonner';
+import { Loader2, ShieldCheck } from 'lucide-react';
+import type { InitialNetworkState } from '@shared/types';
 export function HomePage() {
-  // Select only what is needed to avoid unnecessary re-renders
-  const { isRunning, elapsedMs } = useTimerStore(
-    useShallow((s) => ({ isRunning: s.isRunning, elapsedMs: s.elapsedMs })),
-  )
-  const start = useTimerStore((s) => s.start)
-  const pause = useTimerStore((s) => s.pause)
-  const resetTimer = useTimerStore((s) => s.reset)
-  const count = useCounterStore((s) => s.count)
-  const inc = useCounterStore((s) => s.inc)
-  const resetCount = useCounterStore((s) => s.reset)
-
-  // Drive the timer only while running; avoid update-depth issues with a scoped RAF
+  const [isLoading, setIsLoading] = useState(true);
+  const { setInitialState, addDevice, addEvent, addTrafficData, startScan, stopScan } = useNetworkStore.getState();
+  const isScanning = useNetworkStore((state) => state.isScanning);
+  const devices = useNetworkStore((state) => state.devices);
   useEffect(() => {
-    if (!isRunning) return
-    let raf = 0
-    let last = performance.now()
-    const loop = () => {
-      const now = performance.now()
-      const delta = now - last
-      last = now
-      // Read store API directly to keep effect deps minimal and stable
-      useTimerStore.getState().tick(delta)
-      raf = requestAnimationFrame(loop)
-    }
-    raf = requestAnimationFrame(loop)
-    return () => cancelAnimationFrame(raf)
-  }, [isRunning])
-
-  const onPleaseWait = () => {
-    inc()
-    if (!isRunning) {
-      start()
-      toast.success('Building your app…', {
-        description: 'Hang tight, we\'re setting everything up.',
-      })
-    } else {
-      pause()
-      toast.info('Taking a short pause', {
-        description: 'We\'ll continue shortly.',
-      })
-    }
-  }
-
-  const formatted = formatDuration(elapsedMs)
-
-  return (
-    <AppLayout>
-      <div className="min-h-screen flex flex-col items-center justify-center bg-background text-foreground p-4 overflow-hidden relative">
-        <ThemeToggle />
-        <div className="absolute inset-0 bg-gradient-rainbow opacity-10 dark:opacity-20 pointer-events-none" />
-        <div className="text-center space-y-8 relative z-10 animate-fade-in">
-          <div className="flex justify-center">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-primary flex items-center justify-center shadow-primary floating">
-              <Sparkles className="w-8 h-8 text-white rotating" />
-            </div>
-          </div>
-          <h1 className="text-5xl md:text-7xl font-display font-bold text-balance leading-tight">
-            Creating your <span className="text-gradient">app</span>
-          </h1>
-          <p className="text-lg md:text-xl text-muted-foreground max-w-xl mx-auto text-pretty">
-            Your application would be ready soon.
-          </p>
-          <div className="flex justify-center gap-4">
-            <Button 
-              size="lg"
-              onClick={onPleaseWait}
-              className="btn-gradient px-8 py-4 text-lg font-semibold hover:-translate-y-0.5 transition-all duration-200"
-              aria-live="polite"
-            >
-              Please Wait
-            </Button>
-          </div>
-          <div className="flex items-center justify-center gap-6 text-sm text-muted-foreground">
-            <div>
-              Time elapsed: <span className="font-medium tabular-nums text-foreground">{formatted}</span>
-            </div>
-            <div>
-              Coins: <span className="font-medium tabular-nums text-foreground">{count}</span>
-            </div>
-          </div>
-          <div className="flex justify-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => { resetTimer(); resetCount(); toast('Reset complete') }}>
-              Reset
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => { inc(); toast('Coin added') }}>
-              Add Coin
-            </Button>
-          </div>
+    document.documentElement.classList.add('dark');
+    const fetchInitialData = async () => {
+      try {
+        const data = await api<InitialNetworkState>('/api/network-scan/initial');
+        setInitialState(data);
+        startScan();
+      } catch (error) {
+        console.error("Failed to fetch initial network state:", error);
+        toast.error("Could not connect to the Sentinel service.");
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchInitialData();
+    return () => {
+      stopScan();
+      document.documentElement.classList.remove('dark');
+    };
+  }, [setInitialState, startScan, stopScan]);
+  useEffect(() => {
+    if (!isScanning) return;
+    const simulationInterval = setInterval(() => {
+      // Add new traffic data
+      addTrafficData(generateTrafficDataPoint());
+      // Potentially add a new device
+      if (Math.random() < 0.05) {
+        const currentIPs = devices.map(d => d.ipAddress);
+        const newDevice = createMockDevice(currentIPs);
+        addDevice(newDevice);
+        addEvent({
+          id: crypto.randomUUID(),
+          timestamp: Date.now(),
+          level: 'info',
+          message: `New device "${newDevice.name}" detected on the network.`,
+          deviceId: newDevice.id,
+        });
+      }
+      // Potentially generate a new event
+      if (Math.random() < 0.15) {
+        addEvent(generateNetworkEvent(devices));
+      }
+    }, 2000); // Update every 2 seconds
+    return () => clearInterval(simulationInterval);
+  }, [isScanning, addTrafficData, addDevice, addEvent, devices]);
+  if (isLoading) {
+    return (
+      <div className="flex h-screen w-screen items-center justify-center bg-dark-bg text-foreground">
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="h-12 w-12 animate-spin text-cyber-blue" />
+          <h1 className="text-2xl font-medium">Initializing Aegis Sentinel...</h1>
+          <p className="text-muted-foreground">Establishing secure connection...</p>
         </div>
-        <footer className="absolute bottom-8 text-center text-muted-foreground/80">
-          <p>Powered by Cloudflare</p>
-        </footer>
-        <Toaster richColors closeButton />
       </div>
-    </AppLayout>
-  )
+    );
+  }
+  return (
+    <div className="min-h-screen bg-dark-bg text-foreground font-sans">
+      <div
+        className="absolute inset-0 z-0 opacity-20"
+        style={{
+          backgroundImage:
+            'radial-gradient(circle at 25px 25px, rgba(59, 130, 246, 0.5) 2%, transparent 0%), radial-gradient(circle at 75px 75px, rgba(59, 130, 246, 0.5) 2%, transparent 0%)',
+          backgroundSize: '100px 100px',
+        }}
+      />
+      <main className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="py-8 md:py-10 lg:py-12">
+          <header className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+            <div>
+              <h1 className="text-4xl font-bold text-white tracking-wider">Aegis Network Sentinel</h1>
+              <p className="text-muted-foreground mt-1">Real-time network security simulation</p>
+            </div>
+            <div className="flex items-center gap-4">
+              <Button
+                variant={isScanning ? 'destructive' : 'default'}
+                onClick={isScanning ? stopScan : startScan}
+                className="bg-cyber-blue hover:bg-cyber-blue/90 text-white shadow-glow"
+              >
+                {isScanning ? 'Stop Scan' : 'Start Scan'}
+              </Button>
+            </div>
+          </header>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8">
+            {/* Left Column */}
+            <div className="lg:col-span-2 space-y-6 md:space-y-8">
+              <NetworkMap />
+              <DeviceList />
+            </div>
+            {/* Right Column */}
+            <div className="lg:col-span-1 space-y-6 md:space-y-8">
+              <AlertFeed />
+            </div>
+          </div>
+          {/* Bottom Row */}
+          <div className="mt-6 md:mt-8">
+            <LiveTrafficChart />
+          </div>
+          <footer className="mt-12 text-center text-muted-foreground/60 text-sm">
+            <p>
+              DISCLAIMER: This is a simulation for educational and awareness purposes only. No real network scanning is performed.
+            </p>
+            <p className="mt-2">Built with ❤️ at Cloudflare</p>
+          </footer>
+        </div>
+      </main>
+      <Toaster theme="dark" richColors closeButton />
+    </div>
+  );
 }

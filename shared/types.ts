@@ -3,22 +3,35 @@ export interface ApiResponse<T = unknown> {
   data?: T;
   error?: string;
 }
-
-// Minimal real-world chat example types (shared by frontend and worker)
-export interface User {
+// Aegis Network Sentinel Types
+export type DeviceType = 'router' | 'laptop' | 'phone' | 'iot' | 'server' | 'unknown';
+export type DeviceStatus = 'Secure' | 'Warning' | 'Compromised';
+export type ConnectionType = 'Ethernet' | 'WiFi';
+export interface Device {
   id: string;
   name: string;
+  ipAddress: string;
+  macAddress: string;
+  type: DeviceType;
+  status: DeviceStatus;
+  connectionType: ConnectionType;
+  lastSeen: number; // epoch millis
 }
-
-export interface Chat {
+export type NetworkEventLevel = 'info' | 'warning' | 'critical';
+export interface NetworkEvent {
   id: string;
-  title: string;
+  timestamp: number; // epoch millis
+  level: NetworkEventLevel;
+  message: string;
+  deviceId?: string;
 }
-
-export interface ChatMessage {
-  id: string;
-  chatId: string;
-  userId: string;
-  text: string;
-  ts: number; // epoch millis
+export interface TrafficDataPoint {
+  time: number; // epoch millis
+  upload: number; // Mbps
+  download: number; // Mbps
+}
+export interface InitialNetworkState {
+  devices: Device[];
+  events: NetworkEvent[];
+  traffic: TrafficDataPoint[];
 }

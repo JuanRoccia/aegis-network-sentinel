@@ -16,8 +16,7 @@ const deviceIcons: Record<DeviceType, React.ElementType> = {
 };
 const DeviceNode = ({ device, index, total }: { device: Device; index: number; total: number }) => {
   const Icon = deviceIcons[device.type] || HelpCircle;
-  // Avoid division by zero if there's only one device
-  const angle = total > 1 ? (index / (total - 1)) * 2 * Math.PI : 0;
+  const angle = (index / (total - 1)) * 2 * Math.PI;
   const radius = Math.min(200, 120 + (total - 1) * 5);
   const x = radius * Math.cos(angle);
   const y = radius * Math.sin(angle);
