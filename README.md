@@ -1,6 +1,6 @@
 # Aegis Network Sentinel
 
-[cloudflarebutton]
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/JuanRoccia/aegis-network-sentinel)
 
 Aegis Network Sentinel is a sophisticated and visually stunning web application designed to simulate the scanning and monitoring of a user's personal network. It provides a high-tech dashboard interface that visualizes connected devices, network traffic, and potential security alerts in real-time.
 
@@ -79,7 +79,7 @@ This command will build the frontend application, and then deploy both the stati
 
 Alternatively, you can deploy directly from your GitHub repository with a single click.
 
-[cloudflarebutton]
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/JuanRoccia/aegis-network-sentinel)
 
 ## Disclaimer
 
